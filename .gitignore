@@ -1,0 +1,9 @@
+*.exe
+*.dll
+*.zip
+*.sig
+*.log
+*.xml
+launcher/art/
+launcher/build/
+out/
