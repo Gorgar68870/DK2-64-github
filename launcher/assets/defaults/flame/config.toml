@@ -1,0 +1,16 @@
+[flame]
+hd-textures = 'flame\hd_textures'
+single-core = true
+game-res = "1920x1080"
+limit-tps = 60
+
+[gog]
+enabled = false
+
+[gog.misc]
+SingleCore = true
+
+[registry.configuration.video]
+Res_1024_768_Enabled = true
+Res_1280_1024_Enable = true
+Screen_Mode_Type = 5
