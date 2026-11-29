@@ -8,7 +8,7 @@ namespace Dk264
 {
     static class Program
     {
-        public const string Version = "2.0.0";
+        public const string Version = "2.1.1";
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool SetProcessDPIAware();
@@ -126,7 +126,14 @@ namespace Dk264
             string p = o.Get("pack");
             if (!String.IsNullOrEmpty(p)) return File.Exists(p) ? Path.GetFullPath(p) : null;
             string beside = Path.Combine(Util.SelfDir(), "Textures-HD.dk2pack");
-            return File.Exists(beside) ? beside : null;
+            if (File.Exists(beside)) return beside;
+            try
+            {
+                var parts = Directory.GetFiles(Util.SelfDir(), "Textures-HD*.dk2pack");
+                Array.Sort(parts, StringComparer.OrdinalIgnoreCase);
+                return parts.Length > 0 ? parts[0] : null;
+            }
+            catch { return null; }
         }
 
         static int RunWindow(Options o, Action<MainForm> start, Action<MainForm> prepareShot)

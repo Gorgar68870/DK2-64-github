@@ -306,7 +306,7 @@ namespace Dk264
                     AddText(X0, 206, ColW, 50, game.Folder, fBodyBold, Paper);
                     AddText(X0, 256, ColW, 28, "Game language: " + (game.Lcid == 0 ? "as installed" : game.LanguageName), fBody, Paper);
                     AddText(X0, 288, ColW, 50, pack != null ? "HD textures: included."
-                        : "HD textures: not included. To add them later, put Textures-HD.dk2pack next to this setup and run it again.",
+                        : "HD textures: not included. To add them later, put the Textures-HD .dk2pack files next to this setup and run it again.",
                         fSmall, Muted);
                     var b = AddButton(X0, 352, 340, 96, existingInstall ? "UPDATE" : "INSTALL", BtnKind.Big, StartInstall);
                     b.Primary = true;
@@ -499,7 +499,7 @@ namespace Dk264
             tv.Add("0"); tt.Add("Original");
             Toggle(y, "Textures", tv.ToArray(), tt.ToArray(), Ini.Read(Ini64, "Remaster", "TexturesHD", "0"),
                    tv.Count > 1 ? "HD 2048 needs a graphics card with 8 GB of memory. Choose HD 1024 if the game stutters."
-                                : "To add HD textures, put Textures-HD.dk2pack next to DK2-64 Setup.exe and run the setup again.",
+                                : "To add HD textures, put the Textures-HD .dk2pack files next to DK2-64-Setup.exe and run the setup again.",
                    v => Ini.Write(Ini64, "Remaster", "TexturesHD", v));
             y += step;
             Toggle(y, "Spell lights", new[] { "1", "0" }, new[] { "On", "Off" }, Ini.Read(Ini64, "Sorts", "Enable", "1"),

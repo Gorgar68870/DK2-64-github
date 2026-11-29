@@ -130,10 +130,12 @@ namespace Dk264
                 if (!String.IsNullOrEmpty(o.Pack))
                 {
                     long mb = o.GpuMemoryMb >= 0 ? o.GpuMemoryMb : Gpu.DedicatedMemoryMb();
-                    set = mb >= 8 * 1024 ? "hd_textures_2048" : "hd_textures_1024";
-                    Log.Write("gpu dedicated memory " + mb + " MB -> " + set);
+                    string wanted = mb >= 8 * 1024 ? "hd_textures_2048" : "hd_textures_1024";
+                    Log.Write("gpu dedicated memory " + mb + " MB -> " + wanted);
                     progress(60, "Installing the HD textures…");
-                    int files = ExtractTextures(o.Pack, o.Target, set, (pc) => progress(60 + pc * 35 / 100, "Installing the HD textures…"));
+                    List<string> packs;
+                    set = PickTextureSet(PacksBeside(o.Pack), wanted, out packs);
+                    int files = ExtractTextures(packs, o.Target, set, (pc) => progress(60 + pc * 35 / 100, "Installing the HD textures…"));
                     Ini.Write(StatePath(o.Target), "Textures", "Set", set);
                     Ini.Write(StatePath(o.Target), "Textures", "Files", files.ToString(CultureInfo.InvariantCulture));
                     Ini.Write(StatePath(o.Target), "Textures", "GpuMemoryMb", mb.ToString(CultureInfo.InvariantCulture));
@@ -368,48 +370,148 @@ namespace Dk264
             Ini.Write(f, "Install", "NukemNet", o.NukemNet ? "1" : "0");
         }
 
-        public static int ExtractTextures(string pack, string target, string set, Action<int> percent)
+        public static List<string> PacksBeside(string pack)
+        {
+            var list = new List<string>();
+            if (String.IsNullOrEmpty(pack) || !File.Exists(pack)) return list;
+            list.Add(Path.GetFullPath(pack));
+            try
+            {
+                var others = Directory.GetFiles(Path.GetDirectoryName(list[0]), "Textures-HD*.dk2pack");
+                Array.Sort(others, StringComparer.OrdinalIgnoreCase);
+                foreach (string f in others)
+                    if (!list.Exists(x => String.Equals(x, Path.GetFullPath(f), StringComparison.OrdinalIgnoreCase))) list.Add(Path.GetFullPath(f));
+            }
+            catch (Exception e) { Log.Write("texture files: " + e.Message); }
+            return list;
+        }
+
+        sealed class SetInfo { public List<string> Packs = new List<string>(); public int Parts = 1; public long Bytes; }
+
+        static Dictionary<string, SetInfo> ScanPacks(List<string> packs)
+        {
+            var sets = new Dictionary<string, SetInfo>(StringComparer.OrdinalIgnoreCase);
+            foreach (string pack in packs)
+            {
+                try
+                {
+                    using (var stream = File.OpenRead(pack))
+                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                    {
+                        foreach (var e in zip.Entries)
+                        {
+                            string n = e.FullName.Replace('\\', '/');
+                            if (!n.StartsWith("flame/", StringComparison.OrdinalIgnoreCase)) continue;
+                            string rest = n.Substring(6);
+                            int slash = rest.IndexOf('/');
+                            if (slash < 0 && rest.EndsWith(".parts", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var info = Get(sets, rest.Substring(0, rest.Length - 6));
+                                using (var r = new StreamReader(e.Open()))
+                                {
+                                    int parts;
+                                    if (Int32.TryParse(r.ReadToEnd().Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out parts) && parts > info.Parts) info.Parts = parts;
+                                }
+                                continue;
+                            }
+                            if (slash <= 0 || n.EndsWith("/")) continue;
+                            var s = Get(sets, rest.Substring(0, slash));
+                            if (!s.Packs.Contains(pack)) s.Packs.Add(pack);
+                            s.Bytes += e.Length;
+                        }
+                    }
+                }
+                catch (InvalidDataException) { throw new UserError(Path.GetFileName(pack) + " is damaged. Download it again."); }
+            }
+            return sets;
+        }
+
+        static SetInfo Get(Dictionary<string, SetInfo> d, string k)
+        {
+            SetInfo v;
+            if (!d.TryGetValue(k, out v)) { v = new SetInfo(); d[k] = v; }
+            return v;
+        }
+
+        public static string PickTextureSet(List<string> packs, string wanted, out List<string> use)
+        {
+            use = null;
+            var sets = ScanPacks(packs);
+            string other = wanted == "hd_textures_2048" ? "hd_textures_1024" : "hd_textures_2048";
+            string missing = null;
+            foreach (string set in new[] { wanted, other })
+            {
+                SetInfo s;
+                if (!sets.TryGetValue(set, out s) || s.Packs.Count == 0) continue;
+                if (s.Packs.Count < s.Parts)
+                {
+                    Log.Write("textures: " + set + " has " + s.Packs.Count + " of " + s.Parts + " parts");
+                    if (missing == null) missing = set.Replace("hd_textures_", "") + " (" + s.Packs.Count + " of " + s.Parts + " parts found)";
+                    continue;
+                }
+                Log.Write("textures: " + set + " in " + s.Packs.Count + " file(s), " + (s.Bytes >> 20) + " MB" + (set == wanted ? "" : " (" + wanted + " not complete)"));
+                use = s.Packs;
+                return set;
+            }
+            if (missing != null)
+                throw new UserError("The HD texture files are incomplete: " + missing + ". Download the missing part, or move the texture files away to install without HD textures.");
+            throw new UserError("The texture files next to this setup do not contain HD textures. Download them again.");
+        }
+
+        public static int ExtractTextures(List<string> packs, string target, string set, Action<int> percent)
         {
             string prefix = "flame/" + set + "/";
             string root = Path.GetFullPath(Path.Combine(target, @"flame\" + set)).TrimEnd('\\') + "\\";
-            int files = 0;
-            try
+            int files = 0, last = -1;
+            long total = 0, done = 0;
+            foreach (string pack in packs)
             {
-                using (var stream = File.OpenRead(pack))
-                using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                try
                 {
-                    var entries = new List<ZipArchiveEntry>();
-                    long total = 0, done = 0;
-                    foreach (var e in zip.Entries)
-                    {
-                        string n = e.FullName.Replace('\\', '/');
-                        if (!n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || n.EndsWith("/")) continue;
-                        entries.Add(e); total += e.Length;
-                    }
-                    if (entries.Count == 0) throw new UserError("Textures-HD.dk2pack does not contain the " + set + " textures. Download it again.");
-                    int last = -1;
-                    foreach (var e in entries)
-                    {
-                        string rel = e.FullName.Replace('\\', '/').Substring(prefix.Length).Replace('/', '\\');
-                        string path = Path.GetFullPath(Path.Combine(root, rel));
-                        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase) || rel.IndexOf(':') >= 0)
-                            throw new UserError("Textures-HD.dk2pack is damaged. Download it again.");
-                        if (!(File.Exists(path) && new FileInfo(path).Length == e.Length))
+                    using (var stream = File.OpenRead(pack))
+                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                        foreach (var e in zip.Entries)
                         {
-                            Directory.CreateDirectory(Path.GetDirectoryName(path));
-                            using (var input = e.Open())
-                            using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
-                                input.CopyTo(output);
+                            string n = e.FullName.Replace('\\', '/');
+                            if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !n.EndsWith("/")) total += e.Length;
                         }
-                        files++;
-                        done += e.Length;
-                        int pc = total == 0 ? 100 : (int)(done * 100 / total);
-                        if (pc != last) { last = pc; percent(pc); }
+                }
+                catch (InvalidDataException) { throw new UserError(Path.GetFileName(pack) + " is damaged. Download it again."); }
+            }
+            foreach (string pack in packs)
+            {
+                string name = Path.GetFileName(pack);
+                try
+                {
+                    using (var stream = File.OpenRead(pack))
+                    using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
+                    {
+                        foreach (var e in zip.Entries)
+                        {
+                            string n = e.FullName.Replace('\\', '/');
+                            if (!n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || n.EndsWith("/")) continue;
+                            string rel = n.Substring(prefix.Length).Replace('/', '\\');
+                            string path = Path.GetFullPath(Path.Combine(root, rel));
+                            if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase) || rel.IndexOf(':') >= 0)
+                                throw new UserError(name + " is damaged. Download it again.");
+                            if (!(File.Exists(path) && new FileInfo(path).Length == e.Length))
+                            {
+                                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                                using (var input = e.Open())
+                                using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+                                    input.CopyTo(output);
+                            }
+                            files++;
+                            done += e.Length;
+                            int pc = total == 0 ? 100 : (int)(done * 100 / total);
+                            if (pc != last) { last = pc; percent(pc); }
+                        }
                     }
                 }
+                catch (InvalidDataException) { throw new UserError(name + " is damaged. Download it again."); }
             }
-            catch (InvalidDataException) { throw new UserError("Textures-HD.dk2pack is damaged. Download it again."); }
-            Log.Write("textures: " + files + " files of " + set);
+            if (files == 0) throw new UserError("The texture files do not contain the " + set + " textures. Download them again.");
+            Log.Write("textures: " + files + " files of " + set + " from " + packs.Count + " file(s)");
             return files;
         }
 
