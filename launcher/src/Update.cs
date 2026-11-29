@@ -9,7 +9,7 @@ namespace Dk264
 {
     static class Updater
     {
-        public const string Repository = "Gorgar68870/DK2-64-github";
+        public const string Repository = "Gorgar68870/DK2-64bit-github";
         public const string AssetName = "DK2-64-Setup.exe";
         const string PublicKey = "<RSAKeyValue><Modulus>omFusk4ZTlkwDmFkVMEbdVz1BXs0kXN98BzKvKcsC3JIZXD70iTY8vzTM1fAg05dsN+tqghKYBa05KyJvp1cn6eMeBgT+bWXy0hb4L314S08XRZ5GAwSP5cJC/1sJ44AoZE54oOJ4H+LMsMuWRE+9ZAUUhUohFo9O2Ixy55lXTNbUwY9J0giK2iOgF9OW2VJbFPbIrpdp0wqbgk16PkU9KzLMltxCF1uZVXBTjdMymVDFPCcYS9MaenMcyHDw72lbjKvQUU0WtuNyb/bNPlZmeufG+wCkjdTsT870itqDFtjVZwbpA4lH7X74j6AYymBpZPo8+3Y0HbfSDteyx3+S2HklUoI/AnAvJu8/E+tDdgiothf0tY4DKRT/1W7Wi2lw4zAemBFiRSShsMK3Fo357bQiwRDccUNDn1e1dUw114lhzzlgwceANfH71fi/PyfLubWA/sMStFX5ZwmgxNYus/pIc2qdj25C7rBEpsf9ysvqdLfmtMMJ9OcG+fQU8Th</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";
 
