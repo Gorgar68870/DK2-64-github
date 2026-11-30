@@ -349,7 +349,7 @@ namespace Dk264
                     Header("64-bit edition");
                     AddText(X0, 160, ColW, 40, existingInstall ? "Update complete!" : "All done!", fHead, Gold);
                     string line = existingInstall ? "DK2-64 is up to date. Your saved games and settings were kept."
-                                                  : "DK2-64 is installed. You will find it on your desktop and in the Start menu.";
+                                                  : "DK2-64 is installed. Start it with the \"Dungeon Keeper 2 - 64 bits\" shortcut: on your desktop, in the Start menu and in your Dungeon Keeper 2 folder.";
                     if (report != null && report.FirewallState == "refused")
                         line += "\nOnline games may be blocked because Windows Firewall permission was not given; the game will offer to fix it.";
                     AddText(X0, 210, ColW, 120, line, fBody, Paper);

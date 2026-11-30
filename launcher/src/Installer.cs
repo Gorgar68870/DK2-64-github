@@ -143,8 +143,12 @@ namespace Dk264
                 ChooseTextures(o, update, previousTextures, set, report);
 
                 progress(96, "Finishing…");
+
+                foreach (string f in new[] { @"DK2-64lame\Flame.dll", @"DK2-64\DK2-64-direct.exe" })
+                    if (!File.Exists(Path.Combine(o.Target, f)))
+                        throw new UserError(Path.GetFileName(f) + " was removed just after it was installed, probably by your antivirus. Look in its quarantine, restore the file, then run this setup again.");
                 WriteState(o, report);
-                if (o.Shortcuts) { Shortcuts.Create(o.Target); report.Notes.Add("shortcuts created"); }
+                if (o.Shortcuts) { Shortcuts.Create(o.Target); Shortcuts.CreateInGame(o.Target, o.Source); report.Notes.Add("shortcuts created"); }
                 if (o.UninstallEntry) { UninstallEntry.Write(o.Target); report.Notes.Add("uninstall entry written"); }
                 if (o.NukemNet) report.NukemNetLine = NukemNetRegistration.Register(o.Target);
                 else report.NukemNetLine = "NukemNet: skipped (--no-nukemnet)";
@@ -532,7 +536,7 @@ namespace Dk264
                 catch (Exception e) { Log.Write("nukemnet unregister: " + e.Message); }
             }
             if (firewall) Firewall.Remove(target);
-            if (shortcuts) Shortcuts.Remove(target);
+            if (shortcuts) { Shortcuts.Remove(target); Shortcuts.RemoveFromGame(target, Ini.Read(StatePath(target), "Install", "Source", "")); }
             if (entry) UninstallEntry.Remove(target);
             progress(20, "Removing DK2-64…");
             string keep = deleteSaves ? null : Path.Combine(target, @"Data\Save");
@@ -646,7 +650,29 @@ namespace Dk264
         public static void Create(string target)
         {
             string exe = Path.Combine(target, Util.LauncherExe);
-            foreach (string lnk in Places())
+            foreach (string lnk in Places()) Write(lnk, exe, target);
+        }
+
+        public static void CreateInGame(string target, string game)
+        {
+            try { Write(Path.Combine(game, Name), Path.Combine(target, Util.LauncherExe), target); }
+            catch (Exception e) { Log.Write("shortcut in the game folder: " + e.Message); }
+        }
+
+        public static void RemoveFromGame(string target, string game)
+        {
+            try
+            {
+                if (String.IsNullOrEmpty(game)) return;
+                string lnk = Path.Combine(game, Name);
+                if (File.Exists(lnk) && String.Equals(TargetOf(lnk), Path.Combine(target, Util.LauncherExe), StringComparison.OrdinalIgnoreCase))
+                { File.Delete(lnk); Log.Write("shortcut removed " + lnk); }
+            }
+            catch (Exception e) { Log.Write("shortcut in the game folder: " + e.Message); }
+        }
+
+        static void Write(string lnk, string exe, string target)
+        {
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(lnk));
                 var link = (IShellLinkW)new ShellLink();

@@ -30,11 +30,11 @@ here: the installer finds your GOG copy and uses its files.
 
 1. Download `DK2-64-Setup.exe` from the [Releases](../../releases) page.
 2. Run it and click **INSTALL**. Windows may ask once to let the game through the firewall: say yes.
-3. Click **PLAY**, or use the "Dungeon Keeper 2 - 64 bits" shortcut.
+3. Click **PLAY**, or use the "Dungeon Keeper 2 - 64 bits" shortcut. Do not run `DKII.EXE` or `DKII-DX.exe`: they are the original 32-bit game.
 
-HD textures (optional, about 2 to 8 GB): download the `Textures-HD` files from the same [release](../../releases/latest) and put them in the same folder as `DK2-64-Setup.exe` before running it. `Textures-HD-1024.dk2pack` is enough for graphics cards with less than 8 GB of memory; for HD 2048 add the three `Textures-HD-2048-part` files. Without them, the game uses its original textures.
+HD textures (optional, about 2 to 8 GB): download the `Textures-HD` files from the [2.1.1 release](../../releases/tag/v2.1.1) and put them in the same folder as `DK2-64-Setup.exe` before running it. `Textures-HD-1024.dk2pack` is enough for graphics cards with less than 8 GB of memory; for HD 2048 add the three `Textures-HD-2048-part` files. Without them, the game uses its original textures.
 
-Your original Dungeon Keeper 2 folder is never modified. The game uses the language of your GOG copy.
+Nothing is changed in your original Dungeon Keeper 2 folder: the setup only adds a "Dungeon Keeper 2 - 64 bits" shortcut there. The game uses the language of your GOG copy.
 
 ## Updates and privacy
 
