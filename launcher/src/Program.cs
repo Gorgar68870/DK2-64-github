@@ -8,7 +8,7 @@ namespace Dk264
 {
     static class Program
     {
-        public const string Version = "2.1.2";
+        public const string Version = "2.1.3";
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool SetProcessDPIAware();

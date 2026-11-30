@@ -144,7 +144,7 @@ namespace Dk264
 
                 progress(96, "Finishing…");
 
-                foreach (string f in new[] { @"DK2-64lame\Flame.dll", @"DK2-64\DK2-64-direct.exe" })
+                foreach (string f in new[] { @"DK2-64\flame\Flame.dll", @"DK2-64\DK2-64-direct.exe" })
                     if (!File.Exists(Path.Combine(o.Target, f)))
                         throw new UserError(Path.GetFileName(f) + " was removed just after it was installed, probably by your antivirus. Look in its quarantine, restore the file, then run this setup again.");
                 WriteState(o, report);
