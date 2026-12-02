@@ -31,6 +31,52 @@ static class Dk264
         return null;
     }
 
+    static string FlameMissing()
+    {
+        return "Flame.dll was not found, so the game would run in 4:3 without many sounds and fixes.\n\nRun DK2-64 Setup again to repair the installation.";
+    }
+
+    static string WaitForFlame(Process p, string log, long start)
+    {
+        DateTime until = DateTime.Now.AddSeconds(30);
+        while (DateTime.Now < until)
+        {
+            string text = "";
+            try
+            {
+                using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(f)) text = r.ReadToEnd();
+                int run = text.LastIndexOf("DK2-64 : demarrage", StringComparison.Ordinal);
+                if (run < 0) text = "";
+                else text = text.Substring(run);
+            }
+            catch { }
+            foreach (string raw in text.Split('\n'))
+            {
+                string l = raw.Trim();
+                if (!l.StartsWith("flame : ")) continue;
+                if (l.StartsWith("flame : ACTIF")) { Launcher.Log("Flame loaded"); return null; }
+                if (!(l.Contains(" absent") || l.Contains("REFUS") || l.Contains("desactive"))) continue;
+                Launcher.Log("Flame NOT loaded: " + l);
+                string why;
+                if (l.Contains(" absent")) why = "Flame.dll is missing.";
+                else if (l.Contains("illisible")) why = "Flame.dll cannot be read, your antivirus is probably blocking it.";
+                else if (l.Contains("zone ")) why = "another program loaded into the game takes the memory Flame needs (an overlay, a recording tool or an antivirus).";
+                else if (l.Contains("desactive")) why = "Flame is turned off ([Flame] Active=0 in DK2-64\\DK2-64.ini).";
+                else if (l.Contains("build")) why = "Flame.dll is not the right version.";
+                else why = l;
+                return "Dungeon Keeper 2 - 64 bits was stopped because its Flame module did not load: " + why
+                    + "\n\nWithout it the game runs in 4:3, without many sounds and fixes.\n\n"
+                    + "Run DK2-64 Setup again. If this comes back, allow the game folder in your antivirus and close overlays "
+                    + "(Discord, MSI Afterburner / RivaTuner, ReShade...).\n\nDetails: DK2-64.log in the game folder.";
+            }
+            if (p.HasExited) return null;
+            System.Threading.Thread.Sleep(200);
+        }
+        Launcher.Log("Flame check: no Flame line in DK2-64.log after 30 s");
+        return null;
+    }
+
     static string FlameDll(string exe, string requested)
     {
         if (!string.IsNullOrEmpty(requested)) return File.Exists(requested) ? Path.GetFullPath(requested) : null;
@@ -177,6 +223,9 @@ static class Dk264
         if (opt.ContainsKey("dry-run")) return 0;
 
         Launcher.PrepareLogs();
+        string engineLog = Path.Combine(gameDir, "DK2-64.log");
+        long logStart = 0;
+        try { File.Delete(engineLog); } catch (Exception e) { Launcher.Log("engine log: " + e.Message); }
         using (var p = Process.Start(psi))
         {
             if (p == null) throw new Exception(exe + " did not start");
@@ -184,6 +233,13 @@ static class Dk264
             catch (Exception e) { Launcher.Log("priority: " + e.Message); }
             if (!nukemNet && !opt.ContainsKey("no-overlay")) Launcher.StartOverlay(p);
             if (multi) PlayerName.Apply(p, gameDir);
+            string flameProblem = flame == null ? FlameMissing() : WaitForFlame(p, engineLog, logStart);
+            if (flameProblem != null)
+            {
+                try { if (!p.HasExited) p.Kill(); } catch { }
+                Launcher.Message(flameProblem);
+                return 3;
+            }
             GameRun.Focus(p);
             p.WaitForExit();
             Launcher.Log("DK2-64 exited 0x" + p.ExitCode.ToString("X8"));

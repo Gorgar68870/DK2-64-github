@@ -835,6 +835,8 @@ namespace Dk264
         {
             string helper = Path.Combine(root, @"DK2-64\DK2Launcher.exe");
             if (!File.Exists(helper)) { MessageBox.Show(this, "Some DK2-64 files are missing. Run DK2-64 Setup again to repair the installation.", Text); return; }
+            string flameProblem = Installer.EnsureFlame(root);
+            if (flameProblem != null) { MessageBox.Show(this, flameProblem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             Process p;
             string args = HelperArgs(extra);
             Log.Write("start " + helper + " " + args);

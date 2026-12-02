@@ -227,6 +227,48 @@ namespace Dk264
             return s;
         }
 
+        public static string EnsureFlame(string target)
+        {
+            string rel = @"DK2-64\flame\Flame.dll", path = Path.Combine(target, rel);
+            byte[] good = null;
+            try
+            {
+                using (var zip = new ZipArchive(OpenPayload(), ZipArchiveMode.Read))
+                    foreach (var e in zip.Entries)
+                        if (String.Equals(e.FullName.Replace('/', '\\'), @"program\" + rel, StringComparison.OrdinalIgnoreCase))
+                            using (var s = e.Open()) using (var m = new MemoryStream()) { s.CopyTo(m); good = m.ToArray(); }
+            }
+            catch (Exception e) { Log.Write("flame check: " + e.Message); return null; }
+            if (good == null) { Log.Write("flame check: Flame.dll not in the payload"); return null; }
+            string why = null;
+            try
+            {
+                if (!File.Exists(path)) why = "missing";
+                else if (!Same(File.ReadAllBytes(path), good)) why = "different";
+            }
+            catch (Exception e) { why = "unreadable (" + e.Message + ")"; }
+            if (why == null) return null;
+            Log.Write("flame check: Flame.dll " + why + ", putting it back");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                if (File.Exists(path)) File.SetAttributes(path, FileAttributes.Normal);
+                File.WriteAllBytes(path, good);
+                if (Same(File.ReadAllBytes(path), good)) { Log.Write("flame check: Flame.dll put back"); return null; }
+            }
+            catch (Exception e) { Log.Write("flame check: " + e.Message); }
+            return "The file Flame.dll of DK2-64 is " + why + " and could not be put back. Without it the game runs in 4:3, without many sounds and fixes."
+                + Environment.NewLine + Environment.NewLine + "Your antivirus is probably blocking it: allow this folder in your antivirus, then try again:"
+                + Environment.NewLine + target;
+        }
+
+        static bool Same(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
         static void ExtractPayload(string target)
         {
             string root = Path.GetFullPath(target).TrimEnd('\\') + "\\";
