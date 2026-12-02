@@ -31,11 +31,6 @@ static class Dk264
         return null;
     }
 
-    static string FlameMissing()
-    {
-        return "Flame.dll was not found, so the game would run in 4:3 without many sounds and fixes.\n\nRun DK2-64 Setup again to repair the installation.";
-    }
-
     static string WaitForFlame(Process p, string log, long start)
     {
         DateTime until = DateTime.Now.AddSeconds(30);
@@ -59,11 +54,11 @@ static class Dk264
                 if (!(l.Contains(" absent") || l.Contains("REFUS") || l.Contains("desactive"))) continue;
                 Launcher.Log("Flame NOT loaded: " + l);
                 string why;
-                if (l.Contains(" absent")) why = "Flame.dll is missing.";
-                else if (l.Contains("illisible")) why = "Flame.dll cannot be read, your antivirus is probably blocking it.";
+                if (l.Contains(" absent")) why = "Flame is missing.";
+                else if (l.Contains("illisible")) why = "Flame cannot be read, your antivirus is probably blocking it.";
                 else if (l.Contains("zone ")) why = "another program loaded into the game takes the memory Flame needs (an overlay, a recording tool or an antivirus).";
-                else if (l.Contains("desactive")) why = "Flame is turned off ([Flame] Active=0 in DK2-64\\DK2-64.ini).";
-                else if (l.Contains("build")) why = "Flame.dll is not the right version.";
+                else if (l.Contains("desactive")) why = "Flame was turned off (DK2_64_FLAME=0).";
+                else if (l.Contains("build")) why = "the game files are damaged.";
                 else why = l;
                 return "Dungeon Keeper 2 - 64 bits was stopped because its Flame module did not load: " + why
                     + "\n\nWithout it the game runs in 4:3, without many sounds and fixes.\n\n"
@@ -164,21 +159,11 @@ static class Dk264
             Say(opt, "Game language must be en or fr.");
             return 2;
         }
-        if (languageSelected && flame == null)
-        {
-            Say(opt, "Changing the game language requires the bundled Flame build.");
-            return 2;
-        }
 
         bool multi = opt.ContainsKey("host") || opt.ContainsKey("join");
         string networkArgs = "";
         if (multi)
         {
-            if (flame == null && !opt.ContainsKey("dry-run"))
-            {
-                Say(opt, "DK2-64 multiplayer requires Flame (flame\\Flame.dll was not found).");
-                return 2;
-            }
             string nameArg;
             if (opt.TryGetValue("name", out nameArg) && PlayerName.Clean(nameArg).Length > 0) PlayerName.Remember(gameDir, nameArg);
             networkArgs = Network.Configure(gameDir, opt);
@@ -190,7 +175,7 @@ static class Dk264
         if (!opt.ContainsKey("no-bump")) args += " -enablebumpmapping -enablebumpluminance";
         if (nukemNet || opt.ContainsKey("no-movies")) args += " -nomovies";
         args += " -EHEAP 128";
-        if (flame != null) args += " -registry:configuration:player:scrollspeed=" + plan.ScrollSpeed;
+        args += " -registry:configuration:player:scrollspeed=" + plan.ScrollSpeed;
         if (languageSelected)
             args += language == "en" ? " -registry:Language=1033 -LANGUAGE English" : " -registry:Language=1036 -LANGUAGE French";
         if (networkArgs.Length > 0) args += " " + networkArgs;
@@ -233,7 +218,7 @@ static class Dk264
             catch (Exception e) { Launcher.Log("priority: " + e.Message); }
             if (!nukemNet && !opt.ContainsKey("no-overlay")) Launcher.StartOverlay(p);
             if (multi) PlayerName.Apply(p, gameDir);
-            string flameProblem = flame == null ? FlameMissing() : WaitForFlame(p, engineLog, logStart);
+            string flameProblem = WaitForFlame(p, engineLog, logStart);
             if (flameProblem != null)
             {
                 try { if (!p.HasExited) p.Kill(); } catch { }
